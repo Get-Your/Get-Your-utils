@@ -18,30 +18,21 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 import os
-import pendulum
-import json
-import psycopg2
-import decimal
 import re
-from tomlkit import loads
-from pathlib import Path
-from azure.storage.blob import BlobServiceClient
-from azure.core.exceptions import ClientAuthenticationError
-from rich.progress import Progress
-from typing import Union
-import pandas as pd
-from fnmatch import fnmatch
-
-from rich.console import Console
-from rich.table import Table
-from rich.prompt import Confirm
-from rich import print
-
-import ast
 import warnings
+from fnmatch import fnmatch
+from pathlib import Path
 
 import coftc_cred_man as crd
-import coftc_file_utils
+import pandas as pd
+import pendulum
+import psycopg2
+from rich import print
+from rich.console import Console
+from rich.prompt import Confirm
+from rich.table import Table
+from tomlkit import loads
+
 
 class GetFoco:
     
@@ -65,7 +56,7 @@ class GetFoco:
 
         """
 
-        db_profile = 'getfoco_prod' if not 'db_profile' in kwargs.keys() else kwargs['db_profile']
+        db_profile = 'getfoco_prod' if not 'db_profile' in kwargs else kwargs['db_profile']
         
         # Connect to the Azure Postgres database behind the Django app
         self.cred = crd.Cred(db_profile)
@@ -131,8 +122,8 @@ class GetFoco:
 
     def _convert_extract(
             self,
-            field_list: Union[list, tuple],
-            db_output: Union[list, tuple],
+            field_list: list | tuple,
+            db_output: list | tuple,
             ) -> pd.core.frame.DataFrame:
         """
         Convert input to pandas dataframe.
@@ -314,11 +305,12 @@ class Extract:
         
         for idxitm,itm in enumerate(record_list):
             # Gather the table(s) that were updated
+            #### THE FOLLOWING set() IS NON-DETERMINISTIC, SO CODE BELOW THAT RELIES ON POSITION IS EFFECTIVELY INVALID ####
             tableCheckList = list(set([x[0] for x in field_list]))
             cursor.execute(
                 self.getfoco.select_framework.format(
                     additionalJoin="",
-                    wherePlaceholder=self.getfoco.where_framework + """ and u."id"={}""".format(itm[idFieldIdx]),
+                    wherePlaceholder=self.getfoco.where_framework + f""" and u."id"={itm[idFieldIdx]}""",
                     fields=', '.join([f"""{x}."is_updated" """ for x in tableCheckList]),
                     )
                 )
@@ -340,11 +332,7 @@ class Extract:
                     tableRef = next(iter(x for x in self.getfoco.hist_tables if x[0]==tableCheckList[updidx]))
                     cursor.execute(
                         # Use only the *latest* historical record
-                        """select "{fdv}" from public.{tbl} where user_id={usr} order by "created" desc limit 1""".format(
-                            fdv=tableRef[2],
-                            tbl=tableRef[1],
-                            usr=itm[idFieldIdx],
-                            )
+                        f"""select "{tableRef[2]}" from public.{tableRef[1]} where user_id={itm[idFieldIdx]} order by "created" desc limit 1"""
                         )
                     try:
                         histOut = cursor.fetchone()[0]
@@ -431,9 +419,7 @@ class Extract:
                         # Re-gather the historical values
                         cursor.execute(
                             # Use only the *latest* historical record
-                            """select "historical_values" from "public"."app_householdmembershist" where "user_id"={usr} order by "created" desc limit 1""".format(
-                                usr=itm[idFieldIdx],
-                                )
+                            f"""select "historical_values" from "public"."app_householdmembershist" where "user_id"={itm[idFieldIdx]} order by "created" desc limit 1"""
                             )
                         histOut = cursor.fetchone()[0]
                         
@@ -500,7 +486,7 @@ class Extract:
     def export_global(
             self,
             save_file: bool = True,
-            save_dir: Union[str, Path] = None,
+            save_dir: str | Path = None,
             ) -> None:
         """
         Export the global standard extract (for IQ program lead(s)).
@@ -575,10 +561,7 @@ class Extract:
                 save_dir = Path(save_dir)
                 
             save_path = save_dir.joinpath(
-                '{dt} All {suf}'.format(
-                    dt=pendulum.now().date(),
-                    suf=self.filename_suffix,
-                    ),
+                f'{pendulum.now().date()} All {self.filename_suffix}',
                 )
 
             # Start a file with the legend for program enrollment
@@ -855,9 +838,12 @@ class Extract:
             except StopIteration:
                 pass
             else:
-                for idx,itm in enumerate(newOut):
-                    itm[jsonIdx].update({'modifier': ''})
-                    newOut[idx] = tuple(list(itm[:jsonIdx])+[itm[jsonIdx]]+list(itm[jsonIdx+1:]))
+                try:
+                    for idx,itm in enumerate(newOut):
+                        itm[jsonIdx].update({'modifier': ''})
+                        newOut[idx] = tuple(list(itm[:jsonIdx])+[itm[jsonIdx]]+list(itm[jsonIdx+1:]))
+                except:
+                    pass
             
             dbOut.extend(newOut)
             notesList.extend([None]*len(newOut))
@@ -1052,11 +1038,7 @@ class Extract:
                     # Write to file
                     df.to_csv(
                         self.getfoco.output_file_dir.joinpath(
-                            '{dt} {prg} {suf}'.format(
-                                dt=pendulum.now().date(),
-                                prg=friendlyname,
-                                suf=self.filename_suffix,
-                                ),
+                            f'{pendulum.now().date()} {friendlyname} {self.filename_suffix}',
                             ),
                         index=False,
                         )
@@ -1267,13 +1249,8 @@ class Extract:
                         # out too soon
                         cursor.execute(
                             self.getfoco.select_framework.format(
-                                fields='{}."{}"'.format(
-                                    fieldsToCheck[stepnum-1][0],
-                                    fieldsToCheck[stepnum-1][1],
-                                    ),
-                                wherePlaceholder='where au."id"={}'.format(
-                                    itm[idFieldIdx],
-                                    ),   # if not blank, must start with 'where...'
+                                fields=f'{fieldsToCheck[stepnum-1][0]}."{fieldsToCheck[stepnum-1][1]}"',
+                                wherePlaceholder=f'where au."id"={itm[idFieldIdx]}',   # if not blank, must start with 'where...'
                                 )
                             )
                         dtCheck = cursor.fetchone()[0]
@@ -1288,10 +1265,7 @@ class Extract:
                         
                 else:
                     raise Exception(
-                        "This element may have been included in the 'incomplete' list by accident:\nIndex: {}\n{}".format(
-                            idx,
-                            itm,
-                            )
+                        f"This element may have been included in the 'incomplete' list by accident:\nIndex: {idx}\n{itm}"
                         )
 
         else:
@@ -1402,7 +1376,7 @@ class Extract:
     def export_feedback(
             self,
             save_file: bool = True,
-            save_dir: Union[str, Path] = None,
+            save_dir: str | Path = None,
             ) -> None:
         """
         Export user feedback from the dashboard. This is separate because
@@ -1462,9 +1436,7 @@ class Extract:
                 save_dir = Path(save_dir)
                 
             save_path = save_dir.joinpath(
-                '{dt} IQ Feedback.csv'.format(
-                    dt=pendulum.now().date(),
-                    ),
+                f'{pendulum.now().date()} IQ Feedback.csv',
                 )
                 
             # Write to file

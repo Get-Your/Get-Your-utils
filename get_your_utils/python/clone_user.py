@@ -17,20 +17,19 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
-from psycopg2 import sql
-from tomlkit import loads
-from tomlkit import exceptions as tomlexceptions
-from pathlib import Path
-import json
-from rich.prompt import Prompt, Confirm
-from rich import print
-import sqlite3
 import decimal
-
-from run_extracts import GetFoco
-
-from psycopg2.extensions import connection as pg_connection
+import json
+import sqlite3
+from pathlib import Path
 from sqlite3 import Connection as sqlite_connection
+
+from psycopg2 import sql
+from psycopg2.extensions import connection as pg_connection
+from rich import print
+from rich.prompt import Confirm, Prompt
+from run_extracts import GetFoco
+from tomlkit import exceptions as tomlexceptions
+from tomlkit import loads
 
 ## Initialize vars
 try:
@@ -398,10 +397,7 @@ def run_clone(
                 dbOut = [list(x) for x in srcCursor.fetchall()]
             except TypeError as err:   # should be due to no records existing
                 print(
-                    "Error copying table '{}': {}.".format(
-                        table,
-                        err,
-                    )
+                    f"Error copying table '{table}': {err}."
                 )
                 continue
             
@@ -622,13 +618,10 @@ def run_clone(
         targetConn.commit()
         
         print('User cloned!')
-        print('ID: {}'.format(targetUserId))
-        print("email: '{}'".format(target_email))
+        print(f'ID: {targetUserId}')
+        print(f"email: '{target_email}'")
         print(
-            "password: same as '{}' in '{}'".format(
-                passwordClone,
-                passwordConnStr,
-            )
+            f"password: same as '{passwordClone}' in '{passwordConnStr}'"
         )
         
     finally:
