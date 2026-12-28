@@ -11,9 +11,6 @@ dependencies = [
     "psycopg2~=2.9.13",
 ]
 
-[tool.uv]
-keyring-provider = "subprocess"
-
 [[tool.uv.index]]
 name = "coftc"
 url = "https://VssSessionToken@pkgs.dev.azure.com/TiCampbell/_packaging/TiCampbell/pypi/simple/"
@@ -25,3 +22,8 @@ explicit = true
 coftc-cred-man = { index = "coftc" }
 coftc-file-utils = { index = "coftc" }
 coftc-logging-utils = { index = "coftc" }
+
+[tool.uv]
+keyring-provider = "subprocess"
+exclude-newer = "7 days"
+exclude-newer-package = { coftc-cred-man = false, coftc-file-utils = false, coftc-logging-utils = false }
