@@ -8,7 +8,7 @@
 
     # The .env file for this script cannot have '=' in the values, and the values should not be surrounded in quotes
 
-## Wait for Docker service to start (if the machine has just rebooted)
+## Wait for Docker service to start (e.g. if the machine has just rebooted)
 Write-Host "Waiting for Docker service..."
 $proc = Start-Process -PassThru -Wait docker info
 if ( $proc.ExitCode -eq 0 ) {
@@ -17,7 +17,7 @@ if ( $proc.ExitCode -eq 0 ) {
 
     ## Initialize vars
     ## Set environment variables from the .env file
-    Get-Content $(Join-Path $pwd ".env") | ForEach-Object {
+    Get-Content $(Join-Path $PSScriptRoot ".env") | ForEach-Object {
         $name, $value = $_.split('=')
         Set-Content env:\$name $value
     }

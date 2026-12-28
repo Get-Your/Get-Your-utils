@@ -1,6 +1,6 @@
 [project]
 name = "get-your-utils"
-version = "6.0.0"
+version = "6.1.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = "~=3.13.0"
@@ -10,9 +10,6 @@ dependencies = [
     "coftc-logging-utils~=5.0",
     "psycopg2~=2.9.13",
 ]
-
-[tool.uv]
-keyring-provider = "subprocess"
 
 [[tool.uv.index]]
 name = "coftc"
@@ -25,3 +22,8 @@ explicit = true
 coftc-cred-man = { index = "coftc" }
 coftc-file-utils = { index = "coftc" }
 coftc-logging-utils = { index = "coftc" }
+
+[tool.uv]
+keyring-provider = "subprocess"
+exclude-newer = "7 days"
+exclude-newer-package = { coftc-cred-man = false, coftc-file-utils = false, coftc-logging-utils = false }
